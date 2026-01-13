@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>浮水印捕獲助手 | Watermark Capture Helper</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+
+        .container {
+            background: white;
+            border-radius: 1.5rem;
+            padding: 3rem;
+            max-width: 800px;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 1rem;
+            font-size: 2rem;
+        }
+
+        .description {
+            color: #666;
+            margin-bottom: 2rem;
+            line-height: 1.6;
+        }
+
+        .controls {
+            margin-bottom: 2rem;
+        }
+
+        .control-group {
+            margin-bottom: 1.5rem;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #333;
+        }
+
+        input[type="number"],
+        input[type="color"],
+        select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            font-family: inherit;
+        }
+
+        input[type="number"]:focus,
+        input[type="color"]:focus,
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .color-input-wrapper {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 1rem;
+        }
+
+        input[type="color"] {
+            width: 100px;
+            height: 50px;
+            cursor: pointer;
+        }
+
+        .canvas-preview {
+            border: 2px solid #e2e8f0;
+            border-radius: 0.5rem;
+            margin-bottom: 2rem;
+            max-width: 100%;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        button {
+            flex: 1;
+            padding: 1rem 2rem;
+            border: none;
+            border-radius: 0.75rem;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: inherit;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 35px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f1f5f9;
+            color: #334155;
+        }
+
+        .btn-secondary:hover {
+            background: #e2e8f0;
+        }
+
+        .instructions {
+            background: #f8fafc;
+            border-left: 4px solid #667eea;
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            margin-top: 2rem;
+        }
+
+        .instructions h3 {
+            color: #333;
+            margin-bottom: 1rem;
+        }
+
+        .instructions ol {
+            margin-left: 1.5rem;
+            color: #555;
+            line-height: 1.8;
+        }
+
+        .instructions ol li {
+            margin-bottom: 0.5rem;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🎨 浮水印捕獲助手</h1>
+        <p class="description">
+            此工具幫助您生成純色背景圖片，用於捕獲 NotebookLM 的浮水印。
+            生成圖片後，請通過 NotebookLM 處理，然後裁剪浮水印區域。
+        </p>
+
+        <div class="controls">
+            <div class="control-group">
+                <label for="width">寬度 (px)</label>
+                <input type="number" id="width" value="1920" min="100" max="4096">
+            </div>
+
+            <div class="control-group">
+                <label for="height">高度 (px)</label>
+                <input type="number" id="height" value="1080" min="100" max="4096">
+            </div>
+
+            <div class="control-group">
+                <label for="backgroundColor">背景顏色</label>
+                <div class="color-input-wrapper">
+                    <select id="presetColors">
+                        <option value="#FFFFFF">純白色（推薦）</option>
+                        <option value="#F0F0F0">淺灰色</option>
+                        <option value="#E0E0E0">灰色</option>
+                        <option value="#FFE0E0">淺粉色</option>
+                        <option value="#E0FFE0">淺綠色</option>
+                        <option value="#E0E0FF">淺藍色</option>
+                        <option value="custom">自訂顏色</option>
+                    </select>
+                    <input type="color" id="backgroundColor" value="#FFFFFF">
+                </div>
+            </div>
+        </div>
+
+        <canvas id="canvas" class="canvas-preview"></canvas>
+
+        <div class="button-group">
+            <button class="btn-primary" id="generateBtn">🎨 生成圖片</button>
+            <button class="btn-secondary" id="downloadBtn">⬇️ 下載圖片</button>
+        </div>
+
+        <div class="instructions">
+            <h3>📋 使用步驟</h3>
+            <ol>
+                <li>選擇圖片尺寸（建議 1920x1080 或更大）</li>
+                <li>選擇背景顏色（建議使用純白色）</li>
+                <li>點擊「生成圖片」按鈕</li>
+                <li>點擊「下載圖片」保存到本地</li>
+                <li>將此圖片上傳到 NotebookLM 並生成帶浮水印的版本</li>
+                <li>使用圖片編輯器精確裁剪右下角的浮水印區域</li>
+                <li>將裁剪的浮水印保存為 <code>assets/nb_watermark_capture.png</code></li>
+                <li>在主工具中使用此捕獲樣本以獲得最佳效果</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const widthInput = document.getElementById('width');
+        const heightInput = document.getElementById('height');
+        const backgroundColorInput = document.getElementById('backgroundColor');
+        const presetColorsSelect = document.getElementById('presetColors');
+        const generateBtn = document.getElementById('generateBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+
+        // Event listeners
+        presetColorsSelect.addEventListener('change', function () {
+            if (this.value !== 'custom') {
+                backgroundColorInput.value = this.value;
+                generateCanvas();
+            }
+        });
+
+        backgroundColorInput.addEventListener('input', function () {
+            presetColorsSelect.value = 'custom';
+            generateCanvas();
+        });
+
+        widthInput.addEventListener('input', generateCanvas);
+        heightInput.addEventListener('input', generateCanvas);
+        generateBtn.addEventListener('click', generateCanvas);
+        downloadBtn.addEventListener('click', downloadCanvas);
+
+        function generateCanvas() {
+            const width = parseInt(widthInput.value);
+            const height = parseInt(heightInput.value);
+            const color = backgroundColorInput.value;
+
+            // Set canvas size
+            canvas.width = width;
+            canvas.height = height;
+
+            // Fill with background color
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, width, height);
+
+            // Scale canvas for preview
+            const maxPreviewWidth = 760;
+            if (width > maxPreviewWidth) {
+                canvas.style.width = maxPreviewWidth + 'px';
+                canvas.style.height = (height * maxPreviewWidth / width) + 'px';
+            } else {
+                canvas.style.width = width + 'px';
+                canvas.style.height = height + 'px';
+            }
+        }
+
+        function downloadCanvas() {
+            canvas.toBlob(function (blob) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `capture_background_${canvas.width}x${canvas.height}.png`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                alert('✅ 圖片已下載！請將此圖片上傳到 NotebookLM。');
+            }, 'image/png');
+        }
+
+        // Initialize
+        generateCanvas();
+    </script>
+</body>
+
+</html>
